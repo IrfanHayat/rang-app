@@ -1,0 +1,22 @@
+# rang API on Render. MongoDB Atlas is external — set MONGODB_URI in the dashboard
+# (or leave sync: false and fill it in before the first deploy).
+services:
+  - type: web
+    name: rang-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: REVENUECAT_WEBHOOK_SECRET
+        generateValue: true

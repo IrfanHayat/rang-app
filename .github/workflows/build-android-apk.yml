@@ -1,0 +1,135 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: API base URL baked into the APK
+        required: false
+        default: https://rang-api.onrender.com
+        type: string
+      revenuecat_android_key:
+        description: RevenueCat Android SDK key (optional)
+        required: false
+        type: string
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      CI: "1"
+      EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_url || 'https://rang-api.onrender.com' }}
+      EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: ${{ github.event.inputs.revenuecat_android_key || vars.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm install --legacy-peer-deps
+
+      - name: Prebuild Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --non-interactive --clean
+
+      - name: Sign the release APK with the debug keystore
+        working-directory: mobile/android
+        run: |
+          python3 << 'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          app = Path("app")
+          keystore = app / "debug.keystore"
+          if not keystore.exists():
+              subprocess.check_call([
+                  "keytool", "-genkeypair", "-v",
+                  "-keystore", str(keystore),
+                  "-storepass", "android",
+                  "-alias", "androiddebugkey",
+                  "-keypass", "android",
+                  "-keyalg", "RSA",
+                  "-keysize", "2048",
+                  "-validity", "10000",
+                  "-dname", "CN=Android Debug,O=Android,C=US",
+              ])
+
+          groovy = app / "build.gradle"
+          kotlin = app / "build.gradle.kts"
+          if groovy.exists():
+              text = groovy.read_text()
+              start = text.find("buildTypes")
+              if start < 0:
+                  raise SystemExit("buildTypes block not found in app/build.gradle")
+              rel = text.find("release {", start)
+              if rel < 0:
+                  raise SystemExit("release build type not found in app/build.gradle")
+              depth = 0
+              end = None
+              for index, char in enumerate(text[rel:], rel):
+                  if char == "{":
+                      depth += 1
+                  elif char == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end = index
+                          break
+              if end is None:
+                  raise SystemExit("release build type is not closed")
+              block = text[rel:end + 1]
+              if "signingConfig" not in block:
+                  block = block.replace(
+                      "release {",
+                      "release {\n            signingConfig signingConfigs.debug",
+                      1,
+                  )
+              elif "signingConfigs.debug" not in block:
+                  block = re.sub(
+                      r"signingConfig\s+signingConfigs\.\w+",
+                      "signingConfig signingConfigs.debug",
+                      block,
+                      count=1,
+                  )
+              groovy.write_text(text[:rel] + block + text[end + 1:])
+              print("release uses signingConfigs.debug")
+          elif kotlin.exists():
+              text = kotlin.read_text()
+              if 'signingConfig = signingConfigs.getByName("debug")' not in text:
+                  text = text.replace(
+                      "release {",
+                      'release {\n            signingConfig = signingConfigs.getByName("debug")',
+                      1,
+                  )
+                  kotlin.write_text(text)
+              print("release uses the debug signing config")
+          else:
+              raise SystemExit("app/build.gradle was not generated")
+          PY
+
+      - name: Assemble release APK
+        working-directory: mobile/android
+        run: chmod +x ./gradlew && ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rang-app-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
