@@ -11,8 +11,9 @@ on:
         default: https://rang-api.onrender.com
         type: string
       revenuecat_android_key:
-        description: RevenueCat Android SDK key (optional)
+        description: RevenueCat Android SDK key (optional override)
         required: false
+        default: goog_FTTdwXFukjjoMaiwXNubPQdLWmP
         type: string
 
 jobs:
@@ -21,7 +22,7 @@ jobs:
     env:
       CI: "1"
       EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_url || 'https://rang-api.onrender.com' }}
-      EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: ${{ github.event.inputs.revenuecat_android_key || vars.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || '' }}
+      EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: ${{ github.event.inputs.revenuecat_android_key || vars.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || 'goog_FTTdwXFukjjoMaiwXNubPQdLWmP' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

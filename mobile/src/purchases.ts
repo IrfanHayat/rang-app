@@ -4,6 +4,9 @@ import type { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 
 export const VERIFIED_ENTITLEMENT = 'verified';
 
+/** Public Android SDK key for the live rang project. An env value overrides it. */
+const DEFAULT_ANDROID_REVENUECAT_KEY = 'goog_FTTdwXFukjjoMaiwXNubPQdLWmP';
+
 export type PurchaseOutcome =
   | { kind: 'purchased' }
   | { kind: 'cancelled' }
@@ -15,11 +18,13 @@ type PurchasesModule = typeof import('react-native-purchases').default;
 let configured = false;
 
 export function revenueCatApiKey(): string | null {
-  const key = Platform.OS === 'ios'
+  const fromEnv = Platform.OS === 'ios'
     ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY
     : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
-  if (!key || !key.trim()) return null;
-  return key.trim();
+  const override = fromEnv?.trim() ?? '';
+  if (override) return override;
+  if (Platform.OS === 'android') return DEFAULT_ANDROID_REVENUECAT_KEY;
+  return null;
 }
 
 async function loadPurchases(): Promise<PurchasesModule | null> {

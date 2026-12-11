@@ -149,10 +149,9 @@ The verified screen sells the entitlement **`verified`**, with a monthly package
 
 1. Create a project and add the Android app id `com.techbotnet.rang` (iOS bundle id is the same).
 2. Add the entitlement `verified`, attach the monthly and yearly products, and put both packages in the current offering.
-3. Put the public SDK keys in the app env:
+3. Android builds already fall back to the public rang SDK key (`goog_FTTdwXFukjjoMaiwXNubPQdLWmP`, project `7662f31f`, package `com.techbotnet.rang`). Set `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` only to override it. iOS still needs its own public key:
 
 ```
-EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=goog_...
 EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_...
 ```
 
@@ -187,4 +186,4 @@ Put `EXPO_PUBLIC_API_URL` and the RevenueCat keys in an EAS environment (or a co
 
 `npx expo start` is enough for UI work in Expo Go. Account creation, the feed, chat, and the verified screen’s fallback all run there. The store purchase button needs the EAS build.
 
-A push to `main` also runs `.github/workflows/build-android-apk.yml`, which prebuilds the Android project and uploads a signed `app-release.apk` artifact named `rang-app-apk`. The workflow bakes in `EXPO_PUBLIC_API_URL` (default `https://rang-api.onrender.com`) and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` from the workflow input or the repository variable of the same name.
+A push to `main` also runs `.github/workflows/build-android-apk.yml`, which prebuilds the Android project and uploads a signed `app-release.apk` artifact named `rang-app-apk`. The workflow bakes in `EXPO_PUBLIC_API_URL` (default `https://rang-api.onrender.com`) and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (default `goog_FTTdwXFukjjoMaiwXNubPQdLWmP`). A workflow input or the repository variable of the same name overrides that key.
